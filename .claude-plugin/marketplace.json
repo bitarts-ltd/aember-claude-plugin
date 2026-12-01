@@ -9,7 +9,7 @@
     {
       "name": "aember",
       "source": ".",
-      "description": "Opens Claude Code's project in Aember, the Mac code editor that records every change so you can undo any one of them, and has Claude work through Aember's tools."
+      "description": "Opens Claude Code's project in Aember, the Mac code editor that records every change so you can undo any one of them, and records Claude's edits in Aember's History."
     }
   ]
 }

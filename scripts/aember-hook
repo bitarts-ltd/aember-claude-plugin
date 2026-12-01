@@ -3,23 +3,23 @@
 #
 #   session-start  When a session starts: opens the session's project in
 #                  Aember (launching Aember in the background if the
-#                  folder is a project and Aember isn't running), and
-#                  prints what Claude should know about working in it.
-#   pre-tool       Before Read, Edit, Write, MultiEdit and Grep: Aember
-#                  refuses a file with unsaved changes, records a file
-#                  before Claude writes it, and with the route_file_tools
-#                  option refuses Claude's own file tools in the project.
+#                  folder is a project and Aember isn't running).
+#   pre-tool       Before Read, Edit, Write, MultiEdit and Bash: Aember
+#                  saves the file (every modified file, before Bash), so
+#                  Claude sees what the user sees, and records a file
+#                  before Claude writes it. Only a file Aember can't save
+#                  refuses the call.
 #   post-tool      After Edit, Write and MultiEdit: Aember records the
 #                  change in History as Claude Code's.
 #
-# It finds Aember's MCP server through the file Aember writes while the
+# It finds Aember's server through the file Aember writes while the
 # server runs, posts the hook's input to it, and prints Aember's answer.
 # When Aember isn't reachable it prints nothing and exits 0, which lets
 # Claude Code go on as if the plugin weren't there.
 
 event=$1
 input=$(cat)
-discovery="$HOME/Library/Application Support/Aember/mcp-server.json"
+discovery="$HOME/Library/Application Support/Aember/agent-server.json"
 bundle_id='us.bitarts.Aember'
 
 option() {
@@ -44,8 +44,7 @@ discover() {
 post() {
     # Posts the input to /hooks/claude-code, or /hooks/claude-code/<event>,
     # and prints the answer
-    # The Claude Code process, which ties the session to its MCP
-    # connection (aember-mcp-headers sends the same)
+    # The Claude Code process, which ties the session's changes to it
     local header=(-H "X-Claude-Code-PID: $PPID")
     # The token goes in a header file, not the command line
     exec 3< <(printf 'Authorization: Bearer %s\n' "$token")
@@ -82,10 +81,7 @@ launch_aember() {
 
 case $event in
 session-start)
-    if [ "$(option OPEN_PROJECTS true)" = false ]; then
-        discover && post session-context 5
-        exit 0
-    fi
+    [ "$(option OPEN_PROJECTS true)" = false ] && exit 0
     if ! discover; then
         cwd=$(printf '%s' "$input" | /usr/bin/plutil -extract cwd raw -o - - 2> /dev/null)
         cwd=${cwd:-$CLAUDE_PROJECT_DIR}
@@ -105,11 +101,7 @@ session-start)
     ;;
 pre-tool)
     discover || exit 0
-    if [ "$(option ROUTE_FILE_TOOLS false)" = true ]; then
-        post route 9
-    else
-        post '' 9
-    fi
+    post '' 9
     ;;
 post-tool)
     discover || exit 0

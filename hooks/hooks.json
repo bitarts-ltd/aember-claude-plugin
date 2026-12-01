@@ -1,5 +1,5 @@
 {
-  "description": "Opens the session's project in Aember and tells Claude to use Aember's tools; reports Claude's own file edits to Aember's History; with route_file_tools on, sends Read, Edit, Write and Grep in Aember projects to Aember's tools.",
+  "description": "Opens the session's project in Aember; before Claude reads or edits a file, or runs a shell command, has Aember save the user's files so Claude sees what the user sees; reports Claude's own file edits to Aember's History.",
   "hooks": {
     "SessionStart": [
       {
@@ -7,7 +7,9 @@
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/scripts/aember-hook",
-            "args": ["session-start"],
+            "args": [
+              "session-start"
+            ],
             "timeout": 30
           }
         ]
@@ -15,12 +17,14 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Read|Edit|Write|MultiEdit|Grep",
+        "matcher": "Read|Edit|Write|MultiEdit|Bash",
         "hooks": [
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/scripts/aember-hook",
-            "args": ["pre-tool"],
+            "args": [
+              "pre-tool"
+            ],
             "timeout": 10
           }
         ]
@@ -33,7 +37,9 @@
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/scripts/aember-hook",
-            "args": ["post-tool"],
+            "args": [
+              "post-tool"
+            ],
             "timeout": 10
           }
         ]

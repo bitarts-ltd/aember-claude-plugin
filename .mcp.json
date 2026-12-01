@@ -1,9 +1,0 @@
-{
-  "mcpServers": {
-    "tools": {
-      "type": "http",
-      "url": "${user_config.mcp_url}",
-      "headersHelper": "${CLAUDE_PLUGIN_ROOT}/scripts/aember-mcp-headers"
-    }
-  }
-}
