@@ -15,6 +15,10 @@ Claude uses its own tools. Aember adds no tools and no MCP server to Claude Code
 - A Mac with macOS 15 or later, on Apple silicon.
 - [Aember](https://aember.app/download) 1.0.6 or later. It's free to use as an editor. The server the plugin talks to, which records Claude's changes, needs a license ($15, once) or the free two-week trial.
 
+### On a remote host
+
+Claude Code can also run on another machine, a Linux computer or another Mac, whose project you have open in Aember as a remote project (Aember 1.0.7 or later). Install the plugin there the same way. While Aember is connected to that machine, the plugin reaches Aember through Aember's ssh connection, and works as it does on your Mac. It needs `curl` on that machine, and it can't start Aember from there: open a project on that machine in Aember first.
+
 ## Install
 
 Add this repository as a plugin marketplace, then install the plugin from it:
@@ -50,13 +54,13 @@ Start Claude Code in a git repository on your Mac, with the project open in Aemb
 
 ## What the plugin runs
 
-- **`hooks/hooks.json`** runs `scripts/aember-hook` (bash) at session start, before Read, Edit, Write, MultiEdit and Bash, and after Edit, Write and MultiEdit. The script finds Aember's server from the file Aember writes while it runs (`~/Library/Application Support/Aember/agent-server.json`: its port, process id and token), and posts the hook's input to it with `curl`, on 127.0.0.1 only. That input is what Claude Code gives hooks: the session id, the folder, the tool's name and arguments (for an edit, the file's path and the text written; for Bash, the command). The post carries Aember's token, read from that file, and the Claude Code process's id. At session start, when Aember isn't running and the folder is a project, the script launches Aember in the background (`open -g`) and waits up to 20 seconds for its server. When Aember can't be reached, the script does nothing.
+- **`hooks/hooks.json`** runs `scripts/aember-hook` (bash) at session start, before Read, Edit, Write, MultiEdit and Bash, and after Edit, Write and MultiEdit. The script finds Aember's server from the file Aember writes while it runs (`~/Library/Application Support/Aember/agent-server.json`: its port, process id and token; on a remote host, `~/.aember-server/agent-server.json`: the port Aember's ssh connection forwards there and that host's own token), and posts the hook's input to it with `curl`, on 127.0.0.1 only. That input is what Claude Code gives hooks: the session id, the folder, the tool's name and arguments (for an edit, the file's path and the text written; for Bash, the command). The post carries Aember's token, read from that file, and the Claude Code process's id. At session start, when Aember isn't running and the folder is a project, the script launches Aember in the background (`open -g`) and waits up to 20 seconds for its server. When Aember can't be reached, the script does nothing.
 
 The script is short and readable in this repository. It installs nothing and fetches nothing.
 
 ## Privacy
 
-The plugin talks only to Aember, on your Mac (127.0.0.1). It sends nothing anywhere else, and Aember keeps what it receives in the project's History on your Mac. See Aember's [privacy policy](https://aember.app/privacy/).
+The plugin talks only to Aember, on your Mac (127.0.0.1). On a remote host it talks to 127.0.0.1 there, which Aember's own ssh connection carries back to your Mac. It sends nothing anywhere else, and Aember keeps what it receives in the project's History on your Mac. See Aember's [privacy policy](https://aember.app/privacy/).
 
 ## Support
 

@@ -16,11 +16,20 @@
 # server runs, posts the hook's input to it, and prints Aember's answer.
 # When Aember isn't reachable it prints nothing and exits 0, which lets
 # Claude Code go on as if the plugin weren't there.
+#
+# On a machine Aember is connected to over ssh (the host of a remote
+# project in Aember), Aember writes ~/.aember-server/agent-server.json
+# instead: the port its connection forwards on this machine's loopback
+# and this machine's token. The script reads it with sed, and never
+# tries to launch Aember there.
 
 event=$1
 input=$(cat)
 discovery="$HOME/Library/Application Support/Aember/agent-server.json"
+host_discovery="$HOME/.aember-server/agent-server.json"
 bundle_id='us.bitarts.Aember'
+curl=/usr/bin/curl
+[ -x "$curl" ] || curl=curl
 
 option() {
     # A plugin option, as Claude Code exports it, or a default
@@ -29,16 +38,26 @@ option() {
 }
 
 discover() {
-    # The running server's port and token, if its file is current
+    # The running server's port and token: from Aember's file on this
+    # Mac if it is current, else from the file Aember connected over
+    # ssh wrote here
     port=''
     token=''
-    [ -f "$discovery" ] || return 1
-    local pid
-    pid=$(/usr/bin/plutil -extract pid raw -o - "$discovery" 2> /dev/null)
-    [ -n "$pid" ] && kill -0 "$pid" 2> /dev/null || return 1
-    port=$(/usr/bin/plutil -extract port raw -o - "$discovery" 2> /dev/null)
-    token=$(/usr/bin/plutil -extract token raw -o - "$discovery" 2> /dev/null)
-    [ -n "$port" ]
+    if [ -f "$discovery" ] && [ -x /usr/bin/plutil ]; then
+        local pid
+        pid=$(/usr/bin/plutil -extract pid raw -o - "$discovery" 2> /dev/null)
+        if [ -n "$pid" ] && kill -0 "$pid" 2> /dev/null; then
+            port=$(/usr/bin/plutil -extract port raw -o - "$discovery" 2> /dev/null)
+            token=$(/usr/bin/plutil -extract token raw -o - "$discovery" 2> /dev/null)
+            [ -n "$port" ] && return 0
+        fi
+    fi
+    [ -f "$host_discovery" ] || return 1
+    # One key a line; a line starting '  "port" :' is only the top-level
+    # key, whatever a project's path holds
+    port=$(sed -n 's/^  "port" : \([0-9][0-9]*\).*/\1/p' "$host_discovery" 2> /dev/null)
+    token=$(sed -n 's/^  "token" : "\([0-9a-f]*\)".*/\1/p' "$host_discovery" 2> /dev/null)
+    [ -n "$port" ] && [ -n "$token" ]
 }
 
 post() {
@@ -49,7 +68,7 @@ post() {
     # The token goes in a header file, not the command line
     exec 3< <(printf 'Authorization: Bearer %s\n' "$token")
     [ -n "$token" ] && header+=(-H @/dev/fd/3)
-    printf '%s' "$input" | /usr/bin/curl -sf -m "$2" -H 'Content-Type: application/json' "${header[@]}" --data-binary @- "http://127.0.0.1:$port/hooks/claude-code${1:+/$1}" 2> /dev/null
+    printf '%s' "$input" | "$curl" -sf -m "$2" -H 'Content-Type: application/json' "${header[@]}" --data-binary @- "http://127.0.0.1:$port/hooks/claude-code${1:+/$1}" 2> /dev/null
 }
 
 is_project() {
@@ -83,6 +102,8 @@ case $event in
 session-start)
     [ "$(option OPEN_PROJECTS true)" = false ] && exit 0
     if ! discover; then
+        # Aember runs only on a Mac; elsewhere there is nothing to launch
+        [ "$(uname -s)" = Darwin ] || exit 0
         cwd=$(printf '%s' "$input" | /usr/bin/plutil -extract cwd raw -o - - 2> /dev/null)
         cwd=${cwd:-$CLAUDE_PROJECT_DIR}
         # Launch Aember only for a project, and only when it isn't
